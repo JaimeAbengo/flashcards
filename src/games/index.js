@@ -3,6 +3,7 @@ import { S, subtree, setKV, deckConf } from '../store.js';
 import { cardTexts } from '../templates.js';
 import { boost } from '../sched.js';
 import { h, header, pushScreen, popScreen, icon, shuffle, toast } from '../util.js';
+import { hasMath, mathReady, loadMath, mathify, autoTypeset } from '../math.js';
 import { flip } from './flip.js';
 import { learn } from './learn.js';
 import { match } from './match.js';
@@ -34,8 +35,8 @@ export function gameItems(deckId, { short = false } = {}) {
 }
 export const swapped = () => !!S.kv.gameSwap;
 export function itemsFor(deckId, opts) {
-  const items = gameItems(deckId, opts);
-  return swapped() ? items.map(i => ({ ...i, q: i.a, a: i.q, qHtml: escHtml(i.a), aHtml: i.qHtml, hasImg: false })) : items;
+  const items = gameItems(deckId, opts).map(i => (mathReady() ? { ...i, qHtml: mathify(i.qHtml), aHtml: mathify(i.aHtml) } : i));
+  return swapped() ? items.map(i => ({ ...i, q: i.a, a: i.q, qHtml: mathify(escHtml(i.a)), aHtml: i.qHtml, hasImg: false })) : items;
 }
 const escHtml = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
@@ -53,10 +54,15 @@ export function openGame(id, deckId, { onClose } = {}) {
   const body = h('div.game-body');
   const swapBtn = h('button.icon-btn', { 'aria-label': 'Swap question and answer', title: 'Swap sides', on: { click: () => { setKV('gameSwap', !swapped()); toast(swapped() ? 'Answer with the front' : 'Answer with the back'); restart(); } } }, '⇄');
   const el = h('div.game' + (id === 'gravity' ? '.gravity' : ''), header(g.name, { right: [swapBtn] }), body);
-  let cleanup = null;
-  pushScreen(el, { onClose: () => { cleanup && cleanup(); onClose && onClose(); } });
+  let cleanup = null, stopMath = null;
+  pushScreen(el, { onClose: () => { cleanup && cleanup(); stopMath && stopMath(); onClose && onClose(); } });
   function restart() { cleanup && cleanup(); cleanup = null; body.replaceChildren(); const r = g.run({ deckId, body, el, close: () => popScreen(el), restart, conf: deckConf(deckId) }); if (typeof r === 'function') cleanup = r; }
-  restart();
+  const usesMath = gameItems(deckId).some(i => hasMath(i.q) || hasMath(i.a));
+  if (usesMath) {
+    body.replaceChildren(h('div.muted.center', { style: { padding: '40px' } }, 'Loading maths…'));
+    loadMath().catch(e => { console.error(e); toast("Couldn't load the maths engine; equations will show as text"); })
+      .finally(() => { if (mathReady()) stopMath = autoTypeset(body); restart(); });
+  } else restart();
 }
 
 export function progressBar() { const i = h('i', { style: { width: '0%' } }); const el = h('div.gprogress', i); el.set = f => { i.style.width = Math.round(f * 100) + '%'; }; return el; }

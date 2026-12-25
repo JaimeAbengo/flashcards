@@ -3,13 +3,14 @@ import { S, putMedia, mediaUrl, ensureDeck, setKV, deckName, notetypeByName, dec
 import { createNote, updateNote, deleteNotes } from '../notes.js';
 import { ordsToGenerate, clozeNumbers, deferImgs } from '../templates.js';
 import { h, header, pushScreen, popScreen, icon, toast, confirmBox, promptBox, esc, stripHtml } from '../util.js';
+import { hasMath, mathReady, loadMath, mathify } from '../math.js';
 
 export function openEditor({ note, deckId, ntId, onSave } = {}) {
   const isNew = !note;
   let nt = S.notetypes.get(note ? note.ntId : ntId || S.kv.lastNt) || notetypeByName('Basic') || [...S.notetypes.values()][0];
   let deck = note ? (S.cards.get((S.cardsByNote.get(note.id) || [])[0])?.deckId ?? 1) : (deckId || S.kv.lastDeck || 1);
   if (!S.decks.has(deck)) deck = [...S.decks.keys()][0];
-  let fieldEls = [], focused = null;
+  let fieldEls = [], previews = [], focused = null;
 
   const saveBtn = h('button.link-btn', { on: { click: save } }, isNew ? 'Add' : 'Save');
   const body = h('div.screen-body');
@@ -38,18 +39,20 @@ export function openEditor({ note, deckId, ntId, onSave } = {}) {
       return d;
     });
     await Promise.all(fieldEls.map(showImages));
+    previews = fieldEls.map(() => h('div.math-preview', { hidden: true }));
     const tb = h('div.toolbar',
       h('button', { on: { mousedown: e => e.preventDefault(), click: () => fmt('bold') }, html: '<b>B</b>' }),
       h('button', { on: { mousedown: e => e.preventDefault(), click: () => fmt('italic') }, html: '<i>I</i>' }),
       h('button', { on: { mousedown: e => e.preventDefault(), click: () => fmt('underline') }, html: '<u>U</u>' }),
       nt.kind === 'cloze' ? h('button', { on: { mousedown: e => e.preventDefault(), click: cloze } }, '[…] Cloze') : null,
+      h('button', { 'aria-label': 'Insert equation', title: 'Equation', on: { mousedown: e => e.preventDefault(), click: insertMath } }, '√x'),
       h('button', { 'aria-label': 'Add image', on: { mousedown: e => e.preventDefault(), click: () => imgInput.click() } }, icon('image', 18)),
       h('button', { on: { mousedown: e => e.preventDefault(), click: () => fmt('removeFormat') } }, 'Clear'));
     const tags = h('input.input#tags', { value: tagsVal, placeholder: 'Tags (separated by spaces)', autocapitalize: 'off', autocorrect: 'off' });
     body.replaceChildren(
       h('div.select-row', isNew ? h('div', h('div.field-label', 'Type'), ntSelect()) : null, h('div', h('div.field-label', isNew ? 'Deck' : 'Deck (moves all cards)'), deckSelect())),
       h('div', { style: { height: '10px' } }), tb,
-      nt.fields.map((f, i) => [h('div.field-label', f), fieldEls[i]]),
+      nt.fields.map((f, i) => [h('div.field-label', f), fieldEls[i], previews[i]]),
       h('div.field-label', 'Tags'), tags,
       h('div.cards-info#cardsInfo'),
       !isNew ? h('button.btn.danger.wide', { style: { marginTop: '18px' }, on: { click: remove } }, icon('trash', 18), 'Delete note') : null,
@@ -75,7 +78,33 @@ export function openEditor({ note, deckId, ntId, onSave } = {}) {
   }
   function current() { return fieldEls.map(fieldHtml); }
 
+  // equations: show how they'll look under the field
+  let pvTimer;
+  function updatePreviews() {
+    clearTimeout(pvTimer);
+    pvTimer = setTimeout(() => {
+      const need = fieldEls.some(d => hasMath(d.textContent));
+      if (need && !mathReady()) { loadMath().then(updatePreviews, () => { }); return; }
+      fieldEls.forEach((d, i) => {
+        const pv = previews[i]; if (!pv) return;
+        if (!hasMath(d.textContent)) { pv.hidden = true; return; }
+        pv.hidden = false;
+        pv.innerHTML = '<div class="math-preview-label">Preview</div>' + mathify(d.innerHTML);
+      });
+    }, 150);
+  }
+  function insertMath() {
+    const f = focused || fieldEls[0]; f.focus();
+    const sel = window.getSelection();
+    const text = (sel && sel.rangeCount ? sel.toString() : '') || 'x';
+    document.execCommand('insertText', false, `\\(${text}\\)`);
+    // select the inside so you can type the equation straight away
+    try { sel.modify('move', 'backward', 'character'); sel.modify('move', 'backward', 'character'); for (let i = 0; i < text.length; i++) sel.modify('extend', 'backward', 'character'); } catch { }
+    updateInfo();
+  }
+
   function updateInfo() {
+    updatePreviews();
     const info = el.querySelector('#cardsInfo'); if (!info) return;
     const tmp = { fields: current(), ntId: nt.id, tags: [] };
     if (nt.kind === 'cloze') {

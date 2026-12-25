@@ -1,5 +1,6 @@
 // Spaced-repetition review session.
 import { S, deckConf } from '../store.js';
+import { hasMath, mathReady, loadMath } from '../math.js';
 import { buildQueue, nextCard, answer, undoAnswer, preview, removeFromQueue, Rating, State, nextDayMs } from '../sched.js';
 import { renderQA, stopSound } from '../templates.js';
 import { mountCard, autoplay } from '../cardview.js';
@@ -174,5 +175,10 @@ export function openStudy(deckId, { onClose } = {}) {
     else if (e.key === 'z' && (e.metaKey || e.ctrlKey)) undo();
   }
 
-  showNext();
+  // decks with equations: get the maths engine ready first so cards never flash raw LaTeX
+  const usesMath = [...q.learn, ...q.review, ...q.fresh].some(c => { const n = S.notes.get(c.noteId); return n && n.fields.some(hasMath); });
+  if (usesMath && !mathReady()) {
+    bar.replaceChildren(h('div.muted.center', { style: { padding: '14px' } }, 'Loading maths…'));
+    loadMath().catch(e => { console.error(e); toast("Couldn't load the maths engine; equations will show as text"); }).finally(showNext);
+  } else showNext();
 }

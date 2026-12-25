@@ -2,6 +2,7 @@
 import { cssWithMedia, hydrate, soundify, playSound, soundsIn, deferImgs } from './templates.js';
 import { speak } from './tts.js';
 import { S } from './store.js';
+import { hasMath, mathReady, mathify, mathCss, loadMath, typesetIn } from './math.js';
 import { toast } from './util.js';
 
 export const isDark = () => document.body.classList.contains('theme-dark') || (document.body.classList.contains('theme-auto') && document.body.classList.contains('sys-dark'));
@@ -37,7 +38,10 @@ export function mountCard(host, html, css, { onEnter, ttsLang, alive = () => tru
   const dark = isDark();
   const clean = deferImgs(String(html).replace(/<script[\s\S]*?<\/script>/gi, ''));
   const baseCss = String(css || '').replace(/@import[^;]+;/g, '');
-  root.innerHTML = `<style>${BASE}${baseCss}${dark ? DARK : ''}</style><div class="card${dark ? ' nightMode night_mode' : ''}">${soundify(clean)}</div>`;
+  const math = hasMath(clean);
+  const body = math && mathReady() ? mathify(soundify(clean)) : soundify(clean);
+  const mcss = () => (math ? mathCss() : '');
+  root.innerHTML = `<style>${BASE}${baseCss}${dark ? DARK : ''}${mcss()}</style><div class="card${dark ? ' nightMode night_mode' : ''}">${body}</div>`;
   root.querySelectorAll('.snd-btn').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); playSound(b.dataset.snd); }));
   root.querySelectorAll('a[href]').forEach(a => a.addEventListener('click', e => {
     e.preventDefault(); e.stopPropagation();
@@ -58,9 +62,14 @@ export function mountCard(host, html, css, { onEnter, ttsLang, alive = () => tru
   const ready = (async () => {
     try {
       await hydrate(root);
+      // maths engine not loaded yet (rare: it's normally loaded before studying starts) -> typeset once it is
+      if (math && !mathReady()) {
+        await loadMath();
+        if (alive()) { const st = root.querySelector('style'); if (st) st.textContent += mathCss(); typesetIn(root.querySelector('.card')); }
+      }
       if (/url\(/i.test(baseCss)) {
         const full = await cssWithMedia(baseCss);
-        if (alive()) { const st = root.querySelector('style'); if (st) st.textContent = BASE + full + (dark ? DARK : ''); }
+        if (alive()) { const st = root.querySelector('style'); if (st) st.textContent = BASE + full + (dark ? DARK : '') + mcss(); }
       }
     } catch (e) { console.error(e); }
   })();

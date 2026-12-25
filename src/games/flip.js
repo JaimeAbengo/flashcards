@@ -21,8 +21,8 @@ export function flip({ deckId, body, close, restart, conf }, subset) {
     if (i >= items.length) return end();
     const it = items[i];
     const tts = (text, lang) => lang ? h('button.icon-btn.face-tts', { on: { click: e => { e.stopPropagation(); speak(text, lang); } } }, icon('speaker', 20)) : null;
-    const front = h('div.face', { html: deferImgs(it.qHtml) }); front.appendChild(tts(it.q, qLang) || document.createTextNode(''));
-    const back = h('div.face.back', { html: deferImgs(it.aHtml) }); back.appendChild(tts(it.a, aLang) || document.createTextNode(''));
+    const front = h('div.face', h('div.face-content', { html: deferImgs(it.qHtml) })); front.appendChild(tts(it.q, qLang) || document.createTextNode(''));
+    const back = h('div.face.back', h('div.face-content', { html: deferImgs(it.aHtml) })); back.appendChild(tts(it.a, aLang) || document.createTextNode(''));
     hydrate(front); hydrate(back);
     card = h('div.flip-card', h('div.swipe-hint.know', 'KNOW'), h('div.swipe-hint.learning', 'LEARNING'), front, back);
     wrap.replaceChildren(card);

@@ -1,6 +1,6 @@
 const VERSION = '__VERSION__';
 const SHELL = 'shell-' + VERSION;
-const FILES = ['./', 'index.html', 'app.js', 'style.css', 'vendor/sql-wasm.wasm', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const FILES = ['./', 'index.html', 'app.js', 'style.css', 'vendor/sql-wasm.wasm', 'vendor/mathjax/tex-svg-full.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 // Offline mode: the app writes a flag into Cache Storage; when it's set nothing goes to the network.
 const isOffline = async () => !!(await (await caches.open('flags')).match('offline'));
 const blocked = () => new Response('Offline mode is on', { status: 503, statusText: 'Offline mode' });

@@ -5,6 +5,7 @@ import { renderDecks } from './decks.js';
 import { renderBrowse } from './browse.js';
 import { renderStats } from './stats.js';
 import { renderSettings } from './settings.js';
+import { hasMath, loadMath } from '../math.js';
 
 export const VERSION = '__VERSION__';
 const TABS = [
@@ -52,7 +53,7 @@ export async function appCached() {
     const keys = await caches.keys(); const shell = keys.find(k => k.startsWith('shell-'));
     if (!shell) return false;
     const c = await caches.open(shell);
-    for (const f of ['index.html', 'app.js', 'style.css', 'vendor/sql-wasm.wasm']) if (!(await c.match(f))) return false;
+    for (const f of ['index.html', 'app.js', 'style.css', 'vendor/sql-wasm.wasm', 'vendor/mathjax/tex-svg-full.js']) if (!(await c.match(f))) return false;
     return true;
   } catch { return false; }
 }
@@ -96,4 +97,6 @@ export async function boot() {
   // refresh counts when coming back to the app (e.g. the next morning)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { resetViewport(); refreshAll(); } });
   registerSW();
+  // warm up the maths engine in the background if any card has equations
+  setTimeout(() => { for (const n of S.notes.values()) if (n.fields.some(hasMath)) { loadMath().catch(() => { }); break; } }, 1500);
 }

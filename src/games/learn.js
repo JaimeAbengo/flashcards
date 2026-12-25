@@ -28,12 +28,12 @@ export function learn({ deckId, body, close, restart }) {
     hydrate(prompt);
     if (level.get(it.id) === 0) {
       const opts = shuffle([it.a, ...distractors(it, pool, 3)]);
-      const box = h('div.options', opts.map(o => h('button.option', { on: { click: e => pick(e.currentTarget, o) } }, o)));
+      const box = h('div.options', opts.map(o => h('button.option', { 'data-a': o, on: { click: e => pick(e.currentTarget, o) } }, o)));
       area.replaceChildren(prompt, box);
       function pick(btn, o) {
         if (box.dataset.done) return; box.dataset.done = 1;
         const ok = o === it.a;
-        [...box.children].forEach(b => { if (b.textContent === it.a) b.classList.add('right'); });
+        [...box.children].forEach(b => { if (b.dataset.a === it.a) b.classList.add('right'); });
         if (!ok) btn.classList.add('wrong');
         result(ok, it);
       }

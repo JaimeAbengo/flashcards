@@ -14,7 +14,7 @@ export function match({ deckId, body, close, restart }) {
   left.textContent = best ? `Best ${(best / 1000).toFixed(1)}s` : `${items.length} pairs`;
   grid.style.gridTemplateColumns = tiles.length <= 6 ? 'repeat(2, 1fr)' : 'repeat(3, 1fr)';
   for (const t of tiles) {
-    t.el = h('button.tile', { on: { click: () => tap(t) } }, t.text);
+    t.el = h('button.tile', { on: { click: () => tap(t) } }, h('span.tile-text', t.text));
     grid.appendChild(t.el);
   }
   function tick() { timer.textContent = ((performance.now() - t0 + penalty) / 1000).toFixed(1) + 's'; raf = requestAnimationFrame(tick); }

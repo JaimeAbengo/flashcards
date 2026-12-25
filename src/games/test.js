@@ -33,7 +33,7 @@ export function test({ deckId, body, close, restart }) {
       const box = h('div.tq', h('div.num', `${k + 1} / ${qs.length} · ${{ mc: 'Multiple choice', tf: 'True or false', wr: 'Written' }[q.type]}`));
       const qt = h('div.qtext', { html: deferImgs(q.it.qHtml) }); hydrate(qt); box.appendChild(qt);
       if (q.type === 'mc') {
-        const opts = h('div.options', { style: { marginTop: 0 } }, q.opts.map(o => h('button.option', { on: { click: e => { q.ans = o; [...opts.children].forEach(b => b.classList.toggle('chosen', b === e.currentTarget)); } } }, o)));
+        const opts = h('div.options', { style: { marginTop: 0 } }, q.opts.map(o => h('button.option', { 'data-a': o, on: { click: e => { q.ans = o; [...opts.children].forEach(b => b.classList.toggle('chosen', b === e.currentTarget)); } } }, o)));
         box.appendChild(opts); q.el = opts;
       } else if (q.type === 'tf') {
         box.appendChild(h('div.muted', { style: { margin: '-4px 0 10px' } }, '→ ', h('b', { style: { color: 'var(--text)' } }, q.shown)));
@@ -59,7 +59,7 @@ export function test({ deckId, body, close, restart }) {
       q.ok = ok; if (ok) score++; else wrongIds.push(q.it.id);
       q.box.classList.add('graded', ok ? 'ok' : 'no');
       q.box.querySelectorAll('button, input').forEach(b => { b.disabled = true; });
-      if (q.type === 'mc') [...q.el.children].forEach(b => { if (b.textContent === q.it.a) b.classList.add('right'); else if (b.classList.contains('chosen')) b.classList.add('wrong'); });
+      if (q.type === 'mc') [...q.el.children].forEach(b => { if (b.dataset.a === q.it.a) b.classList.add('right'); else if (b.classList.contains('chosen')) b.classList.add('wrong'); });
       if (!ok) q.box.appendChild(h('div.feedback.bad', { style: { marginTop: '10px' } }, q.type === 'tf' ? `False → the answer is “${q.it.a}”` : 'Correct answer:', q.type === 'tf' && q.truth ? null : h('span.correct', q.it.a)));
     }
     if (wrongIds.length) missed(wrongIds);
